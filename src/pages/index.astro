@@ -1,29 +1,30 @@
 ---
+//Imports SITE information defined in the config.ts file
 import { SITE } from "../config";
+
+//Import all boat images
+const files = import.meta.glob("/boats/*.webp");
+
+//Extract file paths
+const filePaths = Object.keys(files);
+
+//Placeholder image for missing boat images
+const placeholderImage = "/icons/placeholder.webp";
+
+//Navigation items, here is where each boat is listed visually
 const navItems = [
-    {
-        title: "Core",
-        description: "Base colors, typography, shadows, and more.",
-        url: "/core/introduction",
-        img: "/Core.jpg",
-    },
-    {
-        title: "Components",
-        description: "The building blocks for our UI.",
-        url: "/components/buttons",
-        img: "/Components.jpg",
-    },
-    {
-        title: "Patterns",
-        description: "Common patterns for building interfaces.",
-        url: "/patterns/introduction",
-        img: "/Patterns.jpg",
-    },
     {
         title: "Hugr Primus",
         description: "Our first autonomous surface vessel (ASV).",
         url: "/hugr/primus",
-        img: "/icons/seaboat3.webp",
+        img: filePaths[0],
+    },
+    {
+        title: "Hugr Optimus",
+        description:
+            "Our second generation ASV with improved navigation capabilities.",
+        url: "/hugr/optimus",
+        img: filePaths[1],
     },
 ];
 ---
@@ -46,9 +47,13 @@ const navItems = [
             {navItems.map(({ title, description, url, img }) => (
                 <a
                     href={url}
-                    class="flex flex-col bg-white rounded-md hover:-translate-y-1 hover:shadow-lg transition-all flex-1 items-center p-4"
+                    class="flex flex-col bg-white rounded-md hover:-translate-y-1 hover:shadow-lg transition-all flex-1 items-center p-4 max-w-56"
                 >
-                    <img src={img} alt={title} />
+                    {img ? (
+                        <img src={img} alt={title} />
+                    ) : (
+                        <img src={placeholderImage} alt={title} />
+                    )}
                     <h2 class="text-lg font-medium">{title}</h2>
                     <p class="text-slate-500">{description}</p>
                 </a>
