@@ -14,6 +14,11 @@ const sortByDirectory = Object.entries(files).reduce(
         const dir = routePath.split("/").slice(0, -1).join("/"); // "/hugr/primus"
         const filename = path.split("/").pop(); // "introduction.mdx"
         if (filename!.replace(/\.(md|mdx|pdf|docx)$/, "") == "index") {
+            (acc[dir] ??= []).push({
+                path: dir,
+                load,
+                filename: "Introduction",
+            });
             return acc;
         }
         (acc[dir] ??= []).push({
@@ -29,12 +34,19 @@ const sortByDirectory = Object.entries(files).reduce(
     >,
 );
 
+// If the current route is itself a section directory (e.g. /primus/),
+// use it; otherwise fall back to its parent so subpages like
+// /primus/about/ still show the section's sibling pages.
+const currentDir = sortByDirectory[currentRoute]
+    ? currentRoute
+    : currentRoute.split("/").slice(0, -1).join("/");
+
 // creates a sidebar object that holds all subpages of the current ASV project directory
 const fetchPages: sidebar = new sidebar();
 
 // Populates all valid entries in the current route
 Object.entries(sortByDirectory).forEach(([dir, items]) => {
-    if (dir === currentRoute) {
+    if (dir === currentDir) {
         items.forEach((item) => {
             fetchPages.push({
                 text: item.filename.replace(/\.(md|mdx|pdf|docx)$/, ""),
