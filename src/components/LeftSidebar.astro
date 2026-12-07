@@ -4,12 +4,18 @@ const { currentPage } = Astro.props;
 const currentPageMatch = currentPage.slice(1);
 const currentRoute = currentPage.replace(/\/$/, "");
 
+// fetches all file paths of all directories inside src/pages/
 const files = import.meta.glob("../pages/**/*{.md,.mdx,.pdf,.docx}");
+
+// sorts all paths into their corresponding directories
 const sortByDirectory = Object.entries(files).reduce(
     (acc, [path, load]) => {
         const routePath = path.replace(/^\.\.\/pages/, ""); // "/hugr/primus/index.mdx"
         const dir = routePath.split("/").slice(0, -1).join("/"); // "/hugr/primus"
-        const filename = path.split("/").pop();
+        const filename = path.split("/").pop(); // "introduction.mdx"
+        if (filename!.replace(/\.(md|mdx|pdf|docx)$/, "") == "index") {
+            return acc;
+        }
         (acc[dir] ??= []).push({
             path: routePath,
             load,
@@ -23,7 +29,10 @@ const sortByDirectory = Object.entries(files).reduce(
     >,
 );
 
+// creates a sidebar object that holds all subpages of the current ASV project directory
 const fetchPages: sidebar = new sidebar();
+
+// Populates all valid entries in the current route
 Object.entries(sortByDirectory).forEach(([dir, items]) => {
     if (dir === currentRoute) {
         items.forEach((item) => {
