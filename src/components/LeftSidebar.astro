@@ -4,35 +4,60 @@ const { currentPage } = Astro.props;
 const currentPageMatch = currentPage.slice(1);
 const currentRoute = currentPage.replace(/\/$/, "");
 
-// fetches all file paths of all directories inside src/pages/
-const files = import.meta.glob("../pages/**/*{.md,.mdx,.pdf,.docx}");
+// All documentation is authored as .astro, .md and .mdx pages
+const files = import.meta.glob("../pages/**/*{.md,.mdx,.astro}", {
+    eager: true,
+});
 
-// sorts all paths into their corresponding directories
-const sortByDirectory = Object.entries(files).reduce(
-    (acc, [path, load]) => {
-        const routePath = path.replace(/^\.\.\/pages/, ""); // "/hugr/primus/index.mdx"
-        const dir = routePath.split("/").slice(0, -1).join("/"); // "/hugr/primus"
-        const filename = path.split("/").pop(); // "introduction.mdx"
-        if (filename!.replace(/\.(md|mdx|pdf|docx)$/, "") == "index") {
-            (acc[dir] ??= []).push({
-                path: dir,
-                load,
-                filename: "Introduction",
-            });
-            return acc;
-        }
-        (acc[dir] ??= []).push({
-            path: routePath,
-            load,
-            filename: filename!,
-        });
-        return acc;
-    },
-    {} as Record<
-        string,
-        { path: string; load: () => Promise<any>; filename: string }[]
-    >,
-);
+const extensions = /\.(?:md|mdx|astro)$/;
+const numericPrefix = /^(\d+)-/;
+
+type Entry = {
+    route: string;
+    filename: string;
+    key: string; // filename without extension/prefix, for display & ties
+    title: string;
+    primaryOrder?: number; // order metadata (frontmatter or exported const)
+    prefixOrder?: number; // numeric filename prefix
+};
+
+const entries: Entry[] = Object.entries(files).map(([path, mod]) => {
+    const filename = path.split("/").pop()!;
+    const key = filename.replace(extensions, "").replace(numericPrefix, "");
+    const meta = (mod as any)?.frontmatter ?? {};
+    const route =
+        key === "index"
+            ? "/" + path.replace(/^\.\.\/pages\//, "").replace(extensions, "")
+            : "/" +
+              path
+                  .replace(/^\.\.\/pages\//, "")
+                  .replace(extensions, "")
+                  .replace("index", "");
+    return {
+        route,
+        filename,
+        key,
+        title: meta.title ?? key.charAt(0).toUpperCase() + key.slice(1),
+        primaryOrder: typeof meta.order === "number" ? meta.order : undefined,
+        prefixOrder: numericPrefix.test(filename)
+            ? Number(filename.match(numericPrefix)![1])
+            : undefined,
+    };
+});
+
+const compare = (a: Entry, b: Entry): number =>
+    (a.primaryOrder ?? Infinity) - (b.primaryOrder ?? Infinity) ||
+    (a.prefixOrder ?? Infinity) - (b.prefixOrder ?? Infinity) ||
+    a.key.localeCompare(b.key);
+
+// Group by directory, skipping index pages (section home).
+const sortByDirectory: Record<string, Entry[]> = {};
+for (const e of entries) {
+    const dir = e.route.split("/").slice(0, -1).join("/") || "/";
+    (sortByDirectory[dir] ??= []).push(e);
+}
+for (const dir of Object.keys(sortByDirectory))
+    sortByDirectory[dir].sort(compare);
 
 // If the current route is itself a section directory (e.g. /primus/),
 // use it; otherwise fall back to its parent so subpages like
@@ -45,16 +70,9 @@ const currentDir = sortByDirectory[currentRoute]
 const fetchPages: sidebar = new sidebar();
 
 // Populates all valid entries in the current route
-Object.entries(sortByDirectory).forEach(([dir, items]) => {
-    if (dir === currentDir) {
-        items.forEach((item) => {
-            fetchPages.push({
-                text: item.filename.replace(/\.(md|mdx|pdf|docx)$/, ""),
-                link: item.path.replace(/\.(md|mdx|pdf|docx)$/, ""),
-            });
-        });
-    }
-});
+for (const { title, route } of sortByDirectory[currentDir] ?? []) {
+    fetchPages.push({ text: title, link: route });
+}
 
 const isCurrentPage = (item) => {
     if (item.link) {
