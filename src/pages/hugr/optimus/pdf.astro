@@ -1,0 +1,10 @@
+---
+import MainLayout from "../../../layouts/MainLayout.astro";
+import PdfViewer from "../../../components/Api/PdfViewer";
+order: 1;
+---
+
+<MainLayout>
+    <h1>Document viewer</h1>
+    <PdfViewer client:only="react" file="/documents/hugr/optimus/sample.pdf" />
+</MainLayout>
